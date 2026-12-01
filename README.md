@@ -1,23 +1,25 @@
-# claude-mods
+# claude-qol
 
-Small mods for Claude Code. Each one installs on its own.
+Quality-of-life mods for Claude Code: small things that make long sessions nicer. Each one installs on its own.
+
+(QoL, "quality of life", as in a game's patch notes: nothing groundbreaking, just fewer annoyances.)
 
 ## Install
 
 In Claude Code, add the marketplace once:
 
 ```
-/plugin marketplace add Aina-Carpentier/claude-mods
+/plugin marketplace add Aina-Carpentier/claude-qol
 ```
 
 Then install the mods you want:
 
 ```
-/plugin install waiting-signal@claude-mods
-/plugin install split-view@claude-mods
+/plugin install waiting-signal@claude-qol
+/plugin install split-view@claude-qol
 ```
 
-Updates: `/plugin marketplace update claude-mods`.
+Updates: `/plugin marketplace update claude-qol`.
 
 ## Mods
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "claude-mods",
-  "description": "Small Claude Code mods: a signal when Claude waits for you, and a pane for its questions and activity.",
+  "name": "claude-qol",
+  "description": "Quality-of-life Claude Code mods: a signal when Claude waits for you, and a pane for its questions and activity.",
   "owner": { "name": "Aina-Carpentier" },
   "plugins": [
     {
