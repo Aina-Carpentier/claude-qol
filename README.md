@@ -2,8 +2,6 @@
 
 Quality-of-life mods for Claude Code: small things that make long sessions nicer. Each one installs on its own.
 
-(QoL, "quality of life", as in a game's patch notes: nothing groundbreaking, just fewer annoyances.)
-
 ## Install
 
 In Claude Code, add the marketplace once:
