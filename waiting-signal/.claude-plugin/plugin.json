@@ -1,0 +1,6 @@
+{
+  "name": "waiting-signal",
+  "version": "0.2.0",
+  "description": "Plays a soft sound when Claude waits for you (end of turn, question, permission); /signal [on|off|sound] toggles it and opens a tab to test and pick the sound.",
+  "types": "./types/index.d.ts"
+}

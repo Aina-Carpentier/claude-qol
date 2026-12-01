@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "claude-mods",
+  "description": "Small Claude Code mods: a signal when Claude waits for you, and a pane for its questions and activity.",
+  "owner": { "name": "Aina-Carpentier" },
+  "plugins": [
+    {
+      "name": "waiting-signal",
+      "source": "./waiting-signal",
+      "description": "A soft sound (and optionally ⏳ in the tab title or a system notification) when Claude waits for you; /signal opens its settings.",
+      "category": "productivity",
+      "tags": ["sound", "notification", "mod"]
+    },
+    {
+      "name": "split-view",
+      "source": "./split-view",
+      "description": "Questions in a clickable pane on the right, commands and thinking in a live activity log, tool rows hidden from the transcript.",
+      "category": "productivity",
+      "tags": ["pane", "questions", "activity", "mod"]
+    }
+  ]
+}

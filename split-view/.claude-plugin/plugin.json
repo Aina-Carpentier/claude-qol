@@ -1,0 +1,6 @@
+{
+  "name": "split-view",
+  "version": "0.2.0",
+  "description": "Questions in a clickable pane on the right, commands and thinking in a live activity log, tool rows hidden from the transcript",
+  "types": "./types/index.d.ts"
+}
