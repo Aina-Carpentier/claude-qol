@@ -45,7 +45,7 @@ Claude is brilliant, but it writes like it's paid by the line, and its questions
 
 Commands: `/split-view on|off`, `/split-view lang fr|en`. The mod writes the few rules Claude needs for the pane (put questions on their own line, describe each command) to `~/.claude/rules/split-view.md`; they apply from the next session.
 
-Result: you read what matters, and Claude talks to itself in the corner, like a true genius.
+Result: you read what matters, and Claude talks to itself in the corner, like a true genius. See [split-view/README.md](split-view/README.md).
 
 ## License
 

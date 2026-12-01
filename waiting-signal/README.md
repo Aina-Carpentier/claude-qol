@@ -5,6 +5,9 @@ Tells you when Claude Code waits for you: a soft sound when Claude finishes its 
 ## Use
 
 - `/signal` opens the Signal tab: turn the signal on or off, set the volume, test the sounds and choose one, then press Done. Changes are saved at once and shared by every open session.
+
+  ![The Signal tab](assets/signal-tab.png)
+
 - Options: **Tab ⏳** puts ⏳ in the terminal tab title while Claude waits; **Notification** also shows a system notification (off by default).
 - Shortcuts: `/signal on`, `/signal off`, `/signal sound <name>`.
 
