@@ -31,11 +31,16 @@ Updates: `/plugin marketplace update claude-mods`.
 
 A soft sound when Claude waits for you: end of its answer, a question, a permission. Silent when you stop a turn yourself, open a dialog or run a local command. `/signal` opens its settings: on/off, volume, sound (test, then choose), ⏳ in the tab title, system notification. macOS, Linux and Windows. See [waiting-signal/README.md](waiting-signal/README.md).
 
+![The Signal tab](waiting-signal/assets/signal-tab.png)
+
 ### split-view
 
 > 🗒️ **Claude asked you a question. Forty lines ago. Somewhere between three tool calls, a diff, and a heartfelt paragraph about edge cases. You missed it. It's still waiting. It will wait forever. It is very polite about it.**
 
 Claude is brilliant, but it writes like it's paid by the line, and its questions hide in the middle like a needle in a haystack of `Read`, `Grep` and `Bash`. split-view gives it a desk on the right side of your screen and asks it to keep things tidy:
+
+![split-view: questions, commands and gauges beside the chat](split-view/assets/split-view.png)
+
 
 - **Questions**: every question Claude asks you lands in a pane, one line each, clickable. Answer without scrolling, squinting or archaeology. Only the questions of its latest reply stay, so no ghosts from three answers ago.
 - **Commands**: a live log of what Claude is doing, in plain words ("Runs the tests", "Reads register.tsx") instead of raw tool names. You can finally tell whether it's fixing your bug or reading the same file for the fifth time.
