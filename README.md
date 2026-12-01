@@ -33,7 +33,19 @@ A soft sound when Claude waits for you: end of its answer, a question, a permiss
 
 ### split-view
 
-Questions in a clickable pane on the right, commands and thinking in a live activity log, tool rows hidden from the transcript. The mod writes the rules Claude needs for the pane to `~/.claude/rules/split-view.md`.
+> 🗒️ **Claude asked you a question. Forty lines ago. Somewhere between three tool calls, a diff, and a heartfelt paragraph about edge cases. You missed it. It's still waiting. It will wait forever. It is very polite about it.**
+
+Claude is brilliant, but it writes like it's paid by the line, and its questions hide in the middle like a needle in a haystack of `Read`, `Grep` and `Bash`. split-view gives it a desk on the right side of your screen and asks it to keep things tidy:
+
+- **Questions**: every question Claude asks you lands in a pane, one line each, clickable. Answer without scrolling, squinting or archaeology. Only the questions of its latest reply stay, so no ghosts from three answers ago.
+- **Commands**: a live log of what Claude is doing, in plain words ("Runs the tests", "Reads register.tsx") instead of raw tool names. You can finally tell whether it's fixing your bug or reading the same file for the fifth time.
+- **A quieter transcript**: the tool rows are hidden from the chat, which goes back to being a conversation instead of a server log.
+- **Gauges**: context used, rate limits, and your machine's CPU, RAM, disk and I/O, so you know whether it's thinking hard or your laptop is just melting.
+- **A session title**, generated from your first request (or your own with `/titre`), so your ten open tabs stop all being called "claude".
+
+Commands: `/split-view on|off`, `/split-view lang fr|en`. The mod writes the few rules Claude needs for the pane (put questions on their own line, describe each command) to `~/.claude/rules/split-view.md`; they apply from the next session.
+
+Result: you read what matters, and Claude talks to itself in the corner, like a true genius.
 
 ## License
 
