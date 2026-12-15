@@ -819,6 +819,26 @@ test('/disk deep answers at once, a second one starts nothing, and the finished 
   expect(text).toMatch(/ago|just now/i)
 })
 
+test('the /disk deep suggestion is not printed while a deep result under 24 h old is stored, and comes back once it is older', async ($, on) => {
+  const state = host(on, { sizes: { '/Users/dev/Downloads': 330 * GB }, deepDu: deepFixture() })
+  await open($)
+  // Used 450 GB, measured about 330 GB: 120 GB (26.7%) unaccounted, so the suggestion shows before any deep scan.
+  expect(await slash($)).toMatch(/\/disk deep scans/i)
+
+  await slash($, 'deep')
+  await state.clock.settle()
+
+  const fresh = await slash($, 'refresh')
+  expect(fresh).toMatch(/unaccounted[^\n]*120\.0 GB/i)
+  expect(fresh).toContain('folder-01')
+  expect(fresh).not.toMatch(/\/disk deep scans/i)
+
+  await state.clock.advance(DAY + 60 * 1000)
+  const stale = await slash($, 'refresh')
+  expect(stale).toMatch(/unaccounted[^\n]*120\.0 GB/i)
+  expect(stale).toMatch(/\/disk deep scans/i)
+})
+
 test('a deep scan that fails or times out is reported as such, never as 0', async ($, on) => {
   const state = host(on, {})
   await open($)

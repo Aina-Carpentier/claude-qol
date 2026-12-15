@@ -258,7 +258,8 @@ export const formatReport = (quick: Quick, deep: Deep | undefined, nowMs: number
   if (volume) {
     const unaccounted = Math.max(0, usedBytes - quick.measuredBytes)
     lines.push('', `Unaccounted: ${humanSize(unaccounted)} of the used space is not covered by this report`)
-    if (unaccounted > usedBytes * DEEP_SUGGESTION_SHARE) {
+    const hasFreshDeep = deep !== undefined && nowMs - deep.at < DAY
+    if (unaccounted > usedBytes * DEEP_SUGGESTION_SHARE && !hasFreshDeep) {
       lines.push('/disk deep scans your home folder in the background and shows the biggest folders and files')
     }
   }
