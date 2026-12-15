@@ -1,0 +1,20 @@
+{
+  "name": "disk-doctor",
+  "version": "0.1.0",
+  "author": { "name": "Aina-Carpentier" },
+  "description": "Finds what fills your disk: /disk lists caches, build folders, node_modules, Docker, simulators and the biggest folders, with what each frees and the command to do it, and what grew since the last scan. Deletes nothing.",
+  "userConfig": {
+    "projectRoots": {
+      "type": "string",
+      "title": "Project folders",
+      "description": "Comma-separated folders holding your projects, swept for node_modules, build output and git worktrees. ~ is your home.",
+      "default": "~/Repositories,~/Projects,~/projects,~/code,~/dev,~/src,~/workspace"
+    },
+    "lowFreePercent": {
+      "type": "number",
+      "title": "Warn under free disk (%)",
+      "description": "At session start, a toast warns when free disk space is under this share. 0 turns the warning off.",
+      "default": 10
+    }
+  }
+}
