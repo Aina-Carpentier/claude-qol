@@ -1,26 +1,49 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 const HEAVY_PROCESS =
-  'typescript/bin/tsc|vitest/vitest\\.mjs|vitest/dist/workers|jest/bin/jest|jest-worker|node_modules/\\.bin/(tsc|vitest|jest)'
+  'typescript/bin/tsc|vitest/vitest\\.mjs|vitest/dist/workers|jest/bin/jest|node_modules/\\.bin/(tsc|vitest|jest)'
 const HEAVY_PROGRAM = /^(?:.*\/)?(?:tsc|vitest|jest)$/
 const SKIPPED_WORDS = new Set(['npx', 'pnpx', 'bunx', 'yarn', 'pnpm', 'npm', 'exec', 'time', 'nice'])
+const SKIP_NEXT_WORDS = new Set(['workspace', '--filter', '-F'])
 const POLL_MS = 2000
 const KILL_DELAY_MS = 3000
 const IDLE_STOP_MS = 5 * 60 * 1000
 const SHOWN_PROCESSES = 3
 const COMMAND_CUT = 120
 
-const isHeavy = (command: string, extra: RegExp | undefined) =>
-  command.split(/;|&&|\|\|?|\n/).some(segment => {
-    if (extra?.test(segment)) return true
-    // The program is the first word that is not `VAR=x`, a wrapper or a flag.
-    const program = segment
-      .trim()
-      .split(/\s+/)
-      .find(word => !/^\w+=/.test(word) && !SKIPPED_WORDS.has(word) && !word.startsWith('-') && !/^\d+$/.test(word))
+// Heredoc bodies and quoted strings are text, not commands.
+const withoutText = (command: string) =>
+  command
+    .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?[ \t]*\2(?=\n|$)/g, (_all, _quote, _tag, rest) => rest)
+    .replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '')
 
-    return program !== undefined && HEAVY_PROGRAM.test(program)
-  })
+const programOf = (segment: string) => {
+  let skipNext = false
+  for (const word of segment.trim().split(/\s+/).map(one => one.replace(/^\(+|\)+$/g, ''))) {
+    if (skipNext) {
+      skipNext = false
+      continue
+    }
+    if (SKIP_NEXT_WORDS.has(word)) {
+      skipNext = true
+      continue
+    }
+    // The program is the first word that is not `VAR=x`, a wrapper or a flag.
+    if (word && !/^\w+=/.test(word) && !SKIPPED_WORDS.has(word) && !word.startsWith('-') && !/^\d+$/.test(word)) return word
+  }
+
+  return undefined
+}
+
+const isHeavy = (command: string, extra: RegExp | undefined) =>
+  withoutText(command)
+    .split(/;|&&|\|\|?|\n/)
+    .some(segment => {
+      if (extra?.test(segment)) return true
+      const program = programOf(segment)
+
+      return program !== undefined && HEAVY_PROGRAM.test(program)
+    })
 
 const probe = async ($: EngineInterface, argv: string[]) => {
   try {
@@ -67,13 +90,13 @@ let idleMs = 0
 let isStopping = false
 let lastStop: string | undefined
 let stopCount = 0
+let reportedCount = 0
 let lastStopFree = 0
 
 const watch = ($: EngineInterface, killMin: number) => {
   idleMs = 0
   if (watchdog) return
   watchdog = $.clock.every(POLL_MS, async () => {
-    if (isStopping) return
     const pids = await heavyPids($)
     if (pids.length === 0) {
       idleMs += POLL_MS
@@ -85,22 +108,29 @@ const watch = ($: EngineInterface, killMin: number) => {
       return
     }
     idleMs = 0
+    if (isStopping) return
     const free = await freePercent($)
     if (free === undefined || free >= killMin) return
 
     isStopping = true
     stopCount += 1
     lastStopFree = Math.round(free)
-    await probe($, ['kill', '-TERM', ...pids])
-    const text = `mem-guard: ${Math.round(free)}% of RAM is free, under the ${killMin}% limit: stopping ${pids.length} heavy process(es).`
-    lastStop = `${Math.round(free)}% free, ${pids.length} process(es) stopped`
-    $.ui.toast(text)
-    await $.ui.notify(text).catch(() => undefined)
-    $.clock.after(KILL_DELAY_MS, async () => {
-      const left = (await heavyPids($)).filter(pid => pids.includes(pid))
-      if (left.length > 0) await probe($, ['kill', '-KILL', ...left])
-      isStopping = false
-    })
+    try {
+      await probe($, ['kill', '-TERM', ...pids])
+      const text = `mem-guard: ${Math.round(free)}% of RAM is free, under the ${killMin}% limit: stopping ${pids.length} heavy process(es).`
+      lastStop = `${Math.round(free)}% free, ${pids.length} process(es) stopped`
+      $.ui.toast(text)
+      await $.ui.notify(text).catch(() => undefined)
+    } finally {
+      $.clock.after(KILL_DELAY_MS, async () => {
+        try {
+          const left = (await heavyPids($)).filter(pid => pids.includes(pid))
+          if (left.length > 0) await probe($, ['kill', '-KILL', ...left])
+        } finally {
+          isStopping = false
+        }
+      })
+    }
   })
 }
 
@@ -108,35 +138,38 @@ export const register: Register = (on, options) => {
   const startMin = typeof options.startMinPercent === 'number' ? options.startMinPercent : 20
   const killMin = typeof options.killMinPercent === 'number' ? options.killMinPercent : 15
   let extra: RegExp | undefined
+  let isExtraInvalid = false
   try {
     if (options.extraCommands) extra = new RegExp(String(options.extraCommands))
   } catch {
-    extra = undefined
+    isExtraInvalid = true
   }
 
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    if (!isHeavy(e.command, extra)) return next(e)
+  on('tool.call', async ($, e, next) => {
+    if (e.tool === 'Bash' && isHeavy(e.command, extra)) {
+      const running = await heavyPids($)
+      if (running.length > 0) {
+        const [first] = await commandLines($, running.slice(0, 1))
 
-    const running = await heavyPids($)
-    if (running.length > 0) {
-      const [first] = await commandLines($, running.slice(0, 1))
-
-      return {
-        deny: `mem-guard: a heavy command is already running (${cut(first ?? `pid ${running[0]}`)}). Wait for it to end, then retry; do not work around this.`,
+        return {
+          deny: `mem-guard: a heavy command is already running (${cut(first ?? `pid ${running[0]}`)}). It may be a watch-mode process the user has to stop. Wait for it to end, then retry; do not work around this.`,
+        }
       }
+
+      const free = await freePercent($)
+      if (free !== undefined && free < startMin) {
+        return {
+          deny: `mem-guard: only ${Math.round(free)}% of RAM is free, under the ${startMin}% needed to start this. Ask the user to free memory, then retry.`,
+        }
+      }
+
+      watch($, killMin)
     }
 
-    const free = await freePercent($)
-    if (free !== undefined && free < startMin) {
-      return {
-        deny: `mem-guard: only ${Math.round(free)}% of RAM is free, under the ${startMin}% needed to start this. Ask the user to free memory, then retry.`,
-      }
-    }
-
-    watch($, killMin)
-    const stopsBefore = stopCount
+    // A stop reaches the model once: on the call in flight when it happened, else on the next call.
     const result = await next(e)
-    if (stopCount === stopsBefore || 'deny' in result) return result
+    if (stopCount === reportedCount || 'deny' in result) return result
+    reportedCount = stopCount
     const note = `mem-guard stopped the heavy processes while this ran: only ${lastStopFree}% of RAM was free, under the ${killMin}% limit. Tell the user; do not retry before they free memory.`
 
     return { ...result, context: [...(result.context ?? []), note] }
@@ -144,6 +177,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'mem-guard', description: 'Free RAM, limits and the heavy processes running.' })
+    if (isExtraInvalid) $.ui.toast('mem-guard: the extraCommands setting is not a valid regular expression, so it is ignored.')
 
     return next(e)
   })

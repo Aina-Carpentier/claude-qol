@@ -39,7 +39,9 @@ In `/config`, or in `~/.claude/settings.json` under `pluginConfigs`:
 
 ## What counts
 
-A heavy command is a Bash call that runs `tsc`, `vitest` or `jest`, directly or through `npx`, `yarn`, `pnpm`, `bunx`, `npm exec` or `node_modules/.bin/`, or one that matches `extraCommands`. Mentioning them is fine: `grep vitest package.json` or `cat tsconfig.json` pass untouched.
+A heavy command is a Bash call that runs `tsc`, `vitest` or `jest`, directly or through `npx`, `yarn` (including `yarn workspace <name>`), `pnpm` (including `pnpm --filter <name>`), `bunx`, `npm exec` or `node_modules/.bin/`, or one that matches `extraCommands`. Mentioning them is fine: `grep vitest package.json` or `cat tsconfig.json` pass untouched. Quoted text and heredoc bodies are not read as commands.
+
+The "one at a time" check looks at running processes, so two checks launched in the same second can both start.
 
 The watchdog stops any `tsc`, `vitest` or `jest` process on the machine, including one you started yourself in a terminal while a session watches.
 

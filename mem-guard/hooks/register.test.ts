@@ -7,7 +7,9 @@
 //     linux, wsl   ['cat', '/proc/meminfo']                      MemAvailable * 100 / MemTotal
 //     windows, unknown, a non-zero exit or unparsable stdout: no reading, the call is allowed
 //   Running heavy processes:
-//     ['pgrep', '-f', <any pattern>]   exit 0 + one pid per line; exit 1 + empty stdout = none
+//     ['pgrep', '-f', <ERE pattern>]   the fake matches the pattern, as a JS RegExp, against the
+//                                      command line of each running process: exit 0 + one pid per
+//                                      line; exit 1 + empty stdout = none
 //     ['ps', '-o', 'pid=,command=', '-p', '4242,4243']  one "<pid> <command line>" per line
 //   Stopping them:
 //     ['kill', '-TERM', ...pids] then ['kill', '-KILL', ...pids], pids as separate args
@@ -40,6 +42,8 @@ const host = (on: any, init: { platform?: Platform; level?: number | 'broken'; m
     signals: [] as { signal: string; pids: string[] }[],
     told: [] as string[],
     registered: [] as string[],
+    // Which notice channel throws, to check the watchdog survives it.
+    broken: undefined as undefined | 'toast' | 'notify',
   }
   const out = (exitCode: number, stdout = '') => ({
     value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
@@ -54,7 +58,10 @@ const host = (on: any, init: { platform?: Platform; level?: number | 'broken'; m
     }
     if (bin === 'cat' && args[0] === '/proc/meminfo') return out(0, state.meminfo)
     if (bin === 'pgrep') {
-      return state.running.length ? out(0, state.running.map(one => `${one.pid}\n`).join('')) : out(1)
+      const pattern = new RegExp(args[args.indexOf('-f') + 1] ?? '')
+      const matching = state.running.filter(one => pattern.test(one.command))
+
+      return matching.length ? out(0, matching.map(one => `${one.pid}\n`).join('')) : out(1)
     }
     if (bin === 'ps') {
       const wanted = pidsOf(args.slice(args.indexOf('-p') + 1))
@@ -82,11 +89,13 @@ const host = (on: any, init: { platform?: Platform; level?: number | 'broken'; m
     return { value: { command: e.name } }
   })
   on('ui.toast', (_: unknown, e: { text: string }) => {
+    if (state.broken === 'toast') throw new Error('toast is broken')
     state.told.push(e.text)
 
     return { value: undefined }
   })
   on('ui.notify', (_: unknown, e: { text: string }) => {
+    if (state.broken === 'notify') throw new Error('notify is broken')
     state.told.push(e.text)
 
     return { value: { isSent: true, channel: 'terminal_bell' } as never }
@@ -485,4 +494,197 @@ test('a heavy call during which nothing was stopped carries no mem-guard note', 
   expect(state.signals).toEqual([])
   expect(calm.result).toEqual({ stdout: '', stderr: '' })
   expect((calm.context ?? []).join('\n')).not.toMatch(/mem-guard|stopped/i)
+})
+
+const heavyVerdicts = async ($: any, state: ReturnType<typeof host>, commands: string[]) => {
+  const verdict: Record<string, string> = {}
+  for (const command of commands) verdict[command] = (await bash($, state, command)).isAllowed ? 'passed' : 'denied'
+
+  return verdict
+}
+
+test('a jest-worker child process is not a heavy process, a real runner still is', async ($, on) => {
+  const worker = 'node /work/app/node_modules/jest-worker/build/workers/processChild.js'
+  const state = host(on, { running: [{ pid: 5000, command: worker }] })
+  await open($)
+
+  // Only a Metro or `next build` worker runs: nothing heavy is running.
+  expect((await bash($, state, 'npx vitest run')).isAllowed).toBe(true)
+
+  // Controls: the same host with a real runner running refuses the command.
+  for (const command of [
+    'node /work/app/node_modules/jest/bin/jest.js --watch',
+    'node /work/app/node_modules/vitest/vitest.mjs run',
+    'node /work/app/node_modules/typescript/bin/tsc --noEmit',
+  ]) {
+    state.running = [{ pid: 5001, command }, { pid: 5000, command: worker }]
+    expect((await bash($, state, 'npx vitest run')).isAllowed).toBe(false)
+  }
+})
+
+test('quoted text and heredoc bodies are not commands', async ($, on) => {
+  const state = host(on, { running: BUSY })
+  await open($)
+
+  const commands = [
+    'git commit -m "build; tsc now passes"',
+    "echo 'a | vitest'",
+    "echo 'a | vitest run'",
+    "cat > notes.md <<'EOF'\n- vitest runs in CI now\nEOF",
+    'echo start && npx vitest run',
+    'echo "a;b" && tsc',
+    "cat <<'EOF'\nplain text\nEOF\nnpx tsc",
+  ]
+
+  expect(await heavyVerdicts($, state, commands)).toEqual({
+    'git commit -m "build; tsc now passes"': 'passed',
+    "echo 'a | vitest'": 'passed',
+    "echo 'a | vitest run'": 'passed',
+    "cat > notes.md <<'EOF'\n- vitest runs in CI now\nEOF": 'passed',
+    'echo start && npx vitest run': 'denied',
+    'echo "a;b" && tsc': 'denied',
+    "cat <<'EOF'\nplain text\nEOF\nnpx tsc": 'denied',
+  })
+})
+
+test('wrapper arguments are not the program: workspace, --filter, -F and a subshell', async ($, on) => {
+  const state = host(on, { running: BUSY })
+  await open($)
+
+  const commands = [
+    'yarn workspace api tsc --noEmit',
+    'pnpm --filter api vitest run',
+    'pnpm -F api jest',
+    '(cd api && tsc)',
+    'yarn workspace api lint',
+    'pnpm --filter api build',
+    '(cd api && ls)',
+  ]
+
+  expect(await heavyVerdicts($, state, commands)).toEqual({
+    'yarn workspace api tsc --noEmit': 'denied',
+    'pnpm --filter api vitest run': 'denied',
+    'pnpm -F api jest': 'denied',
+    '(cd api && tsc)': 'denied',
+    'yarn workspace api lint': 'passed',
+    'pnpm --filter api build': 'passed',
+    '(cd api && ls)': 'passed',
+  })
+})
+
+test('the refusal names the running pid and says it may be a watch-mode process to stop', async ($, on) => {
+  const state = host(on, { running: BUSY })
+  await open($)
+
+  const { isAllowed, reason } = await bash($, state, 'npx jest')
+
+  expect(isAllowed).toBe(false)
+  expect(reason).toMatch(/\b4242\b/)
+  expect(reason).toMatch(/watch/i)
+  expect(reason).toMatch(/stop/i)
+})
+
+// A stop whose notice channel throws, then a second stop and the idle end of the watchdog.
+const survivesBrokenNotice = async ($: any, on: any, broken: 'toast' | 'notify') => {
+  const { state, clock } = await started($, on, 10, TWO)
+  state.broken = broken
+  const polls = () => state.argvs.filter(argv => argv[0] === 'pgrep').length
+
+  await clock.advance(2500)
+  expect(kills(state, '-TERM').length).toBeGreaterThan(0)
+  // The stop goes on to its KILL step although the notice threw.
+  await clock.advance(3500)
+  expect(kills(state, '-KILL').length).toBeGreaterThan(0)
+
+  // Another heavy process shows up while RAM is still low: a later tick stops it again.
+  const termsBefore = kills(state, '-TERM').length
+  state.running = [...BUSY]
+  await clock.advance(2500)
+  expect(kills(state, '-TERM').length).toBeGreaterThan(termsBefore)
+  await clock.advance(3500)
+  expect(state.running).toEqual([])
+
+  // Nothing runs any more: the watchdog still ends after about 5 minutes.
+  state.level = 50
+  await clock.advance(6 * 60 * 1000)
+  const atEnd = polls()
+  await clock.advance(5 * 60 * 1000)
+  expect(polls()).toBe(atEnd)
+}
+
+test('the watchdog keeps working when ui.toast throws during a stop', async ($, on) => {
+  await survivesBrokenNotice($, on, 'toast')
+})
+
+test('the watchdog keeps working when ui.notify throws during a stop', async ($, on) => {
+  await survivesBrokenNotice($, on, 'notify')
+})
+
+test('an invalid extraCommands regex is reported at session start, commands still pass normally', { options: { extraCommands: 'yarn test:(' } }, async ($, on) => {
+  const state = host(on, { level: 50 })
+  await open($)
+
+  expect(state.told.some(text => text.includes('extraCommands'))).toBe(true)
+
+  expect((await bash($, state, 'ls')).isAllowed).toBe(true)
+  expect((await bash($, state, 'yarn test:int x')).isAllowed).toBe(true)
+  expect((await bash($, state, 'npx vitest run')).isAllowed).toBe(true)
+  // The built-in heavy commands are still guarded.
+  state.running = [...BUSY]
+  expect((await bash($, state, 'npx tsc --noEmit')).isAllowed).toBe(false)
+})
+
+test('a valid extraCommands regex is not reported', { options: { extraCommands: 'yarn test:' } }, async ($, on) => {
+  const state = host(on, { level: 50 })
+  await open($)
+
+  expect(state.told).toEqual([])
+})
+
+const notes = (answer: Answer) => (answer.context ?? []).join('\n')
+
+test('a stop with no Bash call in flight reaches the model on the next Bash call, once', async ($, on) => {
+  const { state, clock } = await started($, on, 10, TWO)
+  await clock.advance(2500)
+  expect(kills(state, '-TERM').length).toBeGreaterThan(0)
+
+  const next = (await $.tool.call({ tool: 'Bash', command: 'ls' })) as Answer
+  expect(notes(next)).toMatch(/mem-guard/)
+  expect(notes(next)).toContain('10%')
+  expect(notes(next)).toContain('15%')
+  expect(notes(next)).toMatch(/retry/i)
+
+  const after = (await $.tool.call({ tool: 'Bash', command: 'ls' })) as Answer
+  expect(notes(after)).not.toMatch(/mem-guard|stopped/i)
+})
+
+test('a stop with no Bash call in flight reaches the model on the next tool call of any kind, once', async ($, on) => {
+  const { state, clock } = await started($, on, 10, TWO)
+  await clock.advance(2500)
+  expect(kills(state, '-TERM').length).toBeGreaterThan(0)
+
+  const next = (await $.tool.call({ tool: 'Read', file_path: '/work/app/package.json' })) as Answer
+  expect(notes(next)).toMatch(/mem-guard/)
+  expect(notes(next)).toContain('10%')
+  expect(notes(next)).toContain('15%')
+  expect(notes(next)).toMatch(/retry/i)
+
+  const after = (await $.tool.call({ tool: 'Read', file_path: '/work/app/package.json' })) as Answer
+  expect(notes(after)).not.toMatch(/mem-guard|stopped/i)
+})
+
+test('a stop already reported on the in-flight heavy call is not reported again on the next call', async ($, on) => {
+  const state = host(on, { level: 50 })
+  const clock = mock.clock(on)
+  await open($)
+
+  const stopped = await inFlight($, state, clock, () => {
+    state.running = [...TWO]
+    state.level = 10
+  })
+  expect(notes(stopped)).toMatch(/mem-guard/)
+  state.during = undefined
+
+  const next = (await $.tool.call({ tool: 'Bash', command: 'ls' })) as Answer
+  expect(notes(next)).not.toMatch(/mem-guard|stopped/i)
 })
