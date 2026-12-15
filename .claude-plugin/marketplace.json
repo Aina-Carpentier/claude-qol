@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "claude-qol",
-  "description": "Quality-of-life Claude Code mods: a signal when Claude waits for you, and a pane for its questions and activity.",
+  "description": "Quality-of-life Claude Code mods: a signal when Claude waits for you, a pane for its questions and activity, and a RAM guard for its test runs.",
   "owner": { "name": "Aina-Carpentier" },
   "plugins": [
     {
@@ -17,6 +17,13 @@
       "description": "Questions in a clickable pane on the right, commands and thinking in a live activity log, tool rows hidden from the transcript.",
       "category": "productivity",
       "tags": ["pane", "questions", "activity", "mod"]
+    },
+    {
+      "name": "mem-guard",
+      "source": "./mem-guard",
+      "description": "Keeps tsc, vitest and jest from freezing your computer: one at a time, never on low RAM, stopped if RAM runs out.",
+      "category": "productivity",
+      "tags": ["memory", "ram", "tests", "mod"]
     }
   ]
 }

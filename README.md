@@ -15,6 +15,7 @@ Then install the mods you want:
 ```
 /plugin install waiting-signal@claude-qol
 /plugin install split-view@claude-qol
+/plugin install mem-guard@claude-qol
 ```
 
 Updates: `/plugin marketplace update claude-qol`.
@@ -51,6 +52,12 @@ Claude is brilliant, but it writes like it's paid by the line, and its questions
 Commands: `/split-view on|off`, `/split-view lang fr|en`. The mod writes the few rules Claude needs for the pane (put questions on their own line, describe each command) to `~/.claude/rules/split-view.md`; they apply from the next session.
 
 Result: you read what matters, and Claude talks to itself in the corner, like a true genius. See [split-view/README.md](split-view/README.md).
+
+### mem-guard
+
+> 🧯 **Claude launched a type-check. Then a test run. Then, to be thorough, another type-check. Your fans take off, the mouse freezes, and the only thing still responsive is your heartbeat.**
+
+mem-guard lets Claude run `tsc`, `vitest` and `jest` one at a time, never when free RAM is already low, and stops them if RAM runs out while they work, with a notification. Claude is told why and waits instead of retrying in a loop. `/mem-guard` shows free RAM, the limits and what runs. Limits and extra heavy commands (your own test scripts) are set in `/config`. macOS, Linux and WSL. See [mem-guard/README.md](mem-guard/README.md).
 
 ## License
 

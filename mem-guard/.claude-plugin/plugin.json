@@ -1,0 +1,26 @@
+{
+  "name": "mem-guard",
+  "version": "0.1.0",
+  "author": { "name": "Aina-Carpentier" },
+  "description": "Keeps tsc, vitest and jest from freezing your computer: refuses a new one while another runs or RAM is low, and stops them if RAM runs out; /mem-guard shows the state.",
+  "userConfig": {
+    "startMinPercent": {
+      "type": "number",
+      "title": "Minimum free RAM to start (%)",
+      "description": "A new tsc, vitest or jest is refused under this share of available RAM.",
+      "default": 20
+    },
+    "killMinPercent": {
+      "type": "number",
+      "title": "Minimum free RAM while running (%)",
+      "description": "Running tsc, vitest and jest processes are stopped under this share of available RAM.",
+      "default": 15
+    },
+    "extraCommands": {
+      "type": "string",
+      "title": "Extra heavy commands",
+      "description": "A regular expression for more commands to treat as heavy, e.g. yarn test:|npm run build. Empty: only tsc, vitest and jest.",
+      "default": ""
+    }
+  }
+}
