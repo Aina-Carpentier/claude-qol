@@ -55,7 +55,7 @@ export const TEXT: Record<Lang, Texts> = {
     mcpTool: (tool, server) => `Appelle ${tool} (${server})`,
     anyTool: tool => `Utilise ${tool}`,
     descriptionRule:
-      "- Write every tool `description` (Bash, Agent, …) in French, starting with a verb in the present tense (« Vérifie les types », « Lance les tests »): the pane shows it as the command's summary.",
+      "- Write every tool `description` (Bash, Agent, …) in French, starting with a verb in the present tense: the pane shows it as the command's summary, so the user must know from it alone what you did. Name the action, its target and why when not obvious (« Lance les tests d'intégration de CreateBankingConnection », « Vérifie les types de apps/api après le renommage »), never a bare « Lance bash » or « Lance les tests ».",
     titleSystem:
       'Tu nommes des sessions de travail. Réponds par le titre seul : 3 à 6 mots, en français, sans guillemets ni point final.',
     titlePrompt: prompt => `Première demande de la session :\n${prompt}`,
@@ -91,7 +91,7 @@ export const TEXT: Record<Lang, Texts> = {
     mcpTool: (tool, server) => `Calls ${tool} (${server})`,
     anyTool: tool => `Uses ${tool}`,
     descriptionRule:
-      '- Write every tool `description` (Bash, Agent, …) in English, starting with a verb in the present tense ("Checks the types", "Runs the tests"): the pane shows it as the command\'s summary.',
+      '- Write every tool `description` (Bash, Agent, …) in English, starting with a verb in the present tense: the pane shows it as the command\'s summary, so the user must know from it alone what you did. Name the action, its target and why when not obvious ("Runs the CreateBankingConnection integration tests", "Checks apps/api types after the rename"), never a bare "Runs bash" or "Runs the tests".',
     titleSystem:
       'You name work sessions. Answer with the title alone: 3 to 6 words, in English, no quotes, no final period.',
     titlePrompt: prompt => `First request of the session:\n${prompt}`,
