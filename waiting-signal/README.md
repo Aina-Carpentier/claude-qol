@@ -9,6 +9,7 @@ Tells you when Claude Code waits for you: a soft sound when Claude finishes its 
   ![The Signal tab](assets/signal-tab.png)
 
 - Options: **Tab ⏳** puts ⏳ in the terminal tab title while Claude waits; **Notification** also shows a system notification (off by default).
+- The tab title is the session name set with `/rename` (the folder name otherwise), with ⏳ in front while Claude waits. Renaming the tab by hand in the terminal freezes its title: rename with `/rename`.
 - Shortcuts: `/signal on`, `/signal off`, `/signal sound <name>`.
 
 ## Systems

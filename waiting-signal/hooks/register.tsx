@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Moment, Settings } from '../types'
+import { nameOf } from './title'
 
 const COMMAND = 'signal'
 const PANE = 'waiting-signal'
@@ -90,6 +91,9 @@ printf '\\033]0;%s\\007' "$1" > "/dev/$t"`
 
 let os: Os | undefined
 let folder = ''
+// The session name set with /rename, else the folder; shown is the last one written to the tab.
+let name = ''
+let shown = ''
 
 const DEFAULTS: Settings = { on: true, sound: '', volume: 0.5, hourglass: true, notification: false }
 const settings = atom({ plugin: 'waiting-signal', key: 'settings' } as const, DEFAULTS)
@@ -176,13 +180,33 @@ let turned = false
 // turn.complete and session.state carry no order between them: wait this long before ringing an end of turn.
 const DONE_DELAY_MS = 300
 
+// /rename appends a custom-title line to the transcript: the last one is the current name.
+const readName = async ($: EngineInterface) => {
+  name = await $.session
+    .info()
+    .then(({ transcriptPath }) =>
+      $.process.run(['sh', '-c', 'grep -a \'"type":"custom-title"\' "$1" | tail -n 1', 'sh', transcriptPath], { timeoutMs: 5000 }),
+    )
+    .then(({ stdout }) => nameOf(stdout, folder))
+    .catch(() => folder)
+}
+
+// A local command such as /rename ends idle without a signal: show the name it may have changed.
+const followName = async ($: EngineInterface) => {
+  await readName($)
+  if (name === shown || !(await load($)).hourglass) return
+  title($, name)
+  shown = name
+}
+
 const signal = async ($: EngineInterface, moment: Moment) => {
   const s = await load($)
   if (!s.on) return
   play($, s.sound, s.volume)
   if (s.notification) notify($, MESSAGES[moment])
   if (s.hourglass) {
-    title($, `⏳ ${folder}`)
+    await readName($)
+    title($, `⏳ ${name}`)
     titled = true
   }
 }
@@ -196,7 +220,13 @@ export const register: Register = on => {
     const { platform } = await $.session.info()
     os = platform === 'macos' || platform === 'linux' || platform === 'wsl' || platform === 'windows' ? OSES[platform] : undefined
     folder = (await $.session.cwd()).split(/[\\/]/).filter(Boolean).pop() ?? ''
-    await load($)
+    shown = folder
+    await readName($)
+    const s = await load($)
+    if (name !== folder && s.hourglass) {
+      title($, name)
+      shown = name
+    }
 
     return next(e)
   })
@@ -331,9 +361,12 @@ export const register: Register = on => {
     } else if (e.status === 'busy') {
       aborted = false
       if (titled) {
-        title($, folder)
+        title($, name)
+        shown = name
         titled = false
       }
+    } else if (e.status === 'idle') {
+      void followName($)
     }
 
     return next(e)
