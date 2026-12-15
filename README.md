@@ -15,6 +15,7 @@ Then install the mods you want:
 ```
 /plugin install waiting-signal@claude-qol
 /plugin install split-view@claude-qol
+/plugin install disk-doctor@claude-qol
 ```
 
 Updates: `/plugin marketplace update claude-qol`.
@@ -51,6 +52,12 @@ Claude is brilliant, but it writes like it's paid by the line, and its questions
 Commands: `/split-view on|off`, `/split-view lang fr|en`. The mod writes the few rules Claude needs for the pane (put questions on their own line, describe each command) to `~/.claude/rules/split-view.md`; they apply from the next session.
 
 Result: you read what matters, and Claude talks to itself in the corner, like a true genius. See [split-view/README.md](split-view/README.md).
+
+### disk-doctor
+
+> 💾 **"Your disk is almost full." Thanks, macOS. Full of what? System Settings shows a grey bar called "System Data", and you are on your own.**
+
+`/disk` tells you what fills your disk and what you can free: package caches, build output, `node_modules`, Docker, simulators and emulators, each with its size, how safe it is to remove, and the exact command. Old projects come first, linked `node_modules` are skipped, and each scan says what grew since the last one. `/disk deep` finds the biggest folders and files in the background. Claude can read the same report when you ask why your disk is full. It never deletes anything. macOS, Linux and WSL. See [disk-doctor/README.md](disk-doctor/README.md).
 
 ## License
 
